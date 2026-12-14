@@ -34,6 +34,6 @@ server {
     }
 }
 EOF
-COPY index.html *.webp coming-soon-landscape.png /usr/share/nginx/html/
+COPY index.html *.webp favicon.ico apple-touch-icon.png /usr/share/nginx/html/
 EXPOSE 80
 CMD ["nginx", "-g", "daemon off;"]
