@@ -1,17 +1,23 @@
 /node_modules
+.nuxt
+.output
 .env*
 /docker-data
+/dist
+/dev
+/frontend
 
 .dockerignore
 Dockerfile
-compose.yaml
-compose.yml
+compose*.yaml
+compose*.yml
 docker-compose*.yml
 docker-compose*.yaml
 
 .gitignore
 .git
 .github
+.claude
 .vscode
 
 *.md

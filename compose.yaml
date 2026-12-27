@@ -1,13 +1,39 @@
----
 services:
   frontend:
     image: ksetcomp/dors-web-2027-frontend:latest
+    environment:
+      NUXT_DATABASE_URL: postgres://dors:${POSTGRES_PASSWORD:?}@postgres:5432/dors
+      NUXT_APP_SECRET: ${NUXT_APP_SECRET:?}
+      NUXT_APP_URL: https://dors.kset.org
+      NUXT_BREVO_API_KEY: ${NUXT_BREVO_API_KEY:?}
+      NUXT_BREVO_SENDER_EMAIL: ${NUXT_BREVO_SENDER_EMAIL:?}
+      NUXT_OAUTH_GOOGLE_CLIENT_ID: ${NUXT_OAUTH_GOOGLE_CLIENT_ID:?}
+      NUXT_OAUTH_GOOGLE_CLIENT_SECRET: ${NUXT_OAUTH_GOOGLE_CLIENT_SECRET:?}
     labels:
       - com.centurylinklabs.watchtower.enable=true
       - traefik.enable=true
       - DomainName=dors.kset.org
+      - traefik.docker.network=${COMPOSE_PROJECT_NAME}_frontend
     networks:
       - frontend
+      - database
+
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: dors
+      POSTGRES_DB: dors
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+    volumes:
+      - postgres:/var/lib/postgresql
+    networks:
+      - database
 
 networks:
   frontend:
+  database:
+    internal: true
+
+volumes:
+  postgres:
