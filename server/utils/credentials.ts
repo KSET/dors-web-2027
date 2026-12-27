@@ -16,7 +16,7 @@ export const confirmSchema = z.object({
 export const forgotPasswordSchema = z.object({ email })
 
 const newPassword = {
-  password: z.string().min(12, 'Use at least 12 characters.').max(128, 'Use at most 128 characters.'),
+  password: z.string().min(8, 'Use at least 8 characters.').max(128, 'Use at most 128 characters.'),
   passwordRepeat: z.string().min(1, 'Repeat your password.'),
 }
 
