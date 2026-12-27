@@ -53,6 +53,9 @@ body:has(.speakers) {
   margin: 0 auto;
   padding: 32px 24px;
 }
+.speakers-main:has(.admin) {
+  max-width: 1080px;
+}
 .speakers h1,
 .speakers p {
   margin: 0;

@@ -26,6 +26,7 @@ export default defineNuxtConfig({
     '/forgot-password': noStore,
     '/reset-password': noStore,
     '/account': noStore,
+    '/admin/**': noStore,
     '/auth/**': noStore,
     '/api/**': noStore,
     '/coming-soon-landscape.webp': dayCache,

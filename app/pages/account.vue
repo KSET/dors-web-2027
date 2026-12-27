@@ -38,6 +38,9 @@ async function logOut() {
       <UiButton v-if="!account" @click="refresh()">
         Try again
       </UiButton>
+      <UiButton v-if="account?.isAdmin" to="/admin">
+        Admin
+      </UiButton>
       <UiButton @click="logOut">
         Log out
       </UiButton>

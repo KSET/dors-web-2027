@@ -4,7 +4,11 @@ import type { NuxtError } from '#app'
 const props = defineProps<{ error: NuxtError }>()
 
 const notFound = computed(() => props.error.status === 404)
-const title = computed(() => notFound.value ? 'Page not found' : 'Something went wrong')
+const forbidden = computed(() => props.error.status === 403)
+const title = computed(() => {
+  if (notFound.value) return 'Page not found'
+  return forbidden.value ? 'No access' : 'Something went wrong'
+})
 useHead({ title })
 
 function reload() {
@@ -19,12 +23,18 @@ function reload() {
       <p v-if="notFound">
         This page does not exist.
       </p>
+      <p v-else-if="forbidden">
+        Your account does not have access to this page.
+      </p>
       <p v-else>
         This is a problem on our side and should pass soon. Try again in a few minutes.
       </p>
       <div>
         <UiButton v-if="notFound" to="/" external>
           Back
+        </UiButton>
+        <UiButton v-else-if="forbidden" to="/account" external>
+          Your account
         </UiButton>
         <UiButton v-else @click="reload">
           Try again

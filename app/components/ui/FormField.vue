@@ -1,12 +1,13 @@
 <script setup lang="ts">
 defineOptions({ inheritAttrs: false })
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   name: string
   label: string
   hint?: string
   error?: string
-}>()
+  required?: boolean
+}>(), { required: true })
 const model = defineModel<string>({ required: true })
 
 // Hydration resets email and password fields, so restore what was typed before it.
@@ -36,7 +37,7 @@ const describedBy = computed(() => [
       v-bind="$attrs"
       class="control"
       :name="name"
-      required
+      :required="required"
       :aria-invalid="error ? true : undefined"
       :aria-describedby="describedBy"
     >

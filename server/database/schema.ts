@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm'
-import { check, integer, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
+import { boolean, check, integer, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
 
 export const users = pgTable('users', {
   id: uuid().primaryKey().defaultRandom(),
@@ -9,6 +9,7 @@ export const users = pgTable('users', {
   googleId: text('google_id').unique(),
   // Raised on every password reset, which ends all older sessions.
   sessionVersion: integer('session_version').notNull().default(0),
+  isAdmin: boolean('is_admin').notNull().default(false),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 }, table => [
   check('users_email_normalized', sql`${table.email} = lower(btrim(${table.email}))`),
