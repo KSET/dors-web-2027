@@ -30,11 +30,19 @@ Edit `server/database/schema.ts`, run `pnpm db:generate --name what_changed`, th
 
 ## Check your changes
 
-Run `pnpm nuxt typecheck` and `pnpm build`.
+Run `pnpm test`, `pnpm nuxt typecheck` and `pnpm build`.
+
+The tests are in `test/`, and each part can run on its own:
+
+- `pnpm test:unit`: validation, conference times and Markdown.
+- `pnpm test:nuxt`: components, composables and route middleware, with a fake API.
+- `pnpm test:api`: a production build of the server with a real database. It needs the Postgres container from above. Every run deletes and creates the database `dors_test`, and never uses the one from `.env`. Emails and Google logins are faked in `test/api/preload.mjs`.
+
+While you work, `pnpm test:watch` repeats the unit and Nuxt tests after every change.
 
 ## Deploy
 
-Every push to `main` builds the Docker image and deploys it to production. The app applies new migrations when it starts.
+Every push to `main` runs the tests, then builds the Docker image and deploys it to production. If a test fails, nothing is deployed. The app applies new migrations when it starts.
 
 A push does not apply changes to `compose.yaml`: Watchtower only replaces the image and keeps the old container settings. When that file changes, copy it to the server and run `docker compose up -d` there **before** you push. This also applies to the first release with the proposal form: without the `uploads` volume, every later deploy deletes the uploaded files. To check that the volume is in use, run `docker compose exec frontend mount | grep /app/uploads` on the server.
 
