@@ -32,6 +32,14 @@ describe('creating an account', () => {
     expect(JSON.stringify(row)).not.toContain(PASSWORD)
   })
 
+  it('sends an email with the banner and a button to the same link', async () => {
+    const email = uniqueEmail()
+    await new Client().post('/api/auth/register', registration(email))
+    const [mail] = await mailsTo(email)
+    expect(mail!.html).toContain('src="https://dors.test/email-banner.jpg"')
+    expect(mail!.html).toContain(`href="https://dors.test/confirm-email?token=${tokenFrom(mail)}"`)
+  })
+
   it('names the invalid fields', async () => {
     const { data } = await new Client().post('/api/auth/register', { name: '', email: 'ana', password: 'short', passwordRepeat: 'other' }, 422)
     expect(data.fields).toEqual({

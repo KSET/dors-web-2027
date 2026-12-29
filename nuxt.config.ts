@@ -41,6 +41,7 @@ export default defineNuxtConfig({
     '/auth/**': noStore,
     '/api/**': noStore,
     '/share-img.webp': dayCache,
+    '/email-banner.jpg': dayCache,
     '/favicon.ico': dayCache,
     '/apple-touch-icon.png': dayCache,
     '/fonts/**': dayCache,

@@ -111,7 +111,7 @@ export const oneSecondAgo = () => new Date(Date.now() - 1000)
 
 export async function mailsTo(email: string) {
   const lines = (await readFile(inject('mailbox'), 'utf8')).split('\n').filter(Boolean)
-  return lines.map(line => JSON.parse(line) as { to: string, subject: string, text: string }).filter(({ to }) => to === email)
+  return lines.map(line => JSON.parse(line) as { to: string, subject: string, text: string, html: string }).filter(({ to }) => to === email)
 }
 
 export function tokenFrom(mail: { text: string } | undefined) {

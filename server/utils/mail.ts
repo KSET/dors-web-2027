@@ -20,43 +20,43 @@ interface Mail {
 export function sendConfirmationEmail(event: RequestEvent, email: string, token: string) {
   return sendEmail(event, email, {
     subject: 'Confirm your email for DORS 2027',
-    intro: 'Someone, hopefully you, created a DORS 2027 account with this email address. To finish, open this link and enter the password you chose:',
+    intro: 'Thanks for signing up for DORS 2027. To finish creating your account, confirm your email and enter the password you chose:',
     link: { path: `/confirm-email?token=${token}`, label: 'Confirm your email' },
-    outro: 'The link works for 24 hours. If this was not you, ignore this email and no account will be created.',
+    outro: 'The link works for 24 hours. If you did not sign up, ignore this email and no account will be created.',
   })
 }
 
 export function sendAccountExistsEmail(event: RequestEvent, email: string) {
   return sendEmail(event, email, {
     subject: 'You already have a DORS 2027 account',
-    intro: 'Someone, hopefully you, tried to create a DORS 2027 account with this email address, but you already have one. Log in here:',
+    intro: 'This email address already has a DORS 2027 account, so you do not need to create a new one. Log in here:',
     link: { path: '/login', label: 'Log in' },
-    outro: 'If you forgot your password, choose "Log in with email" and then "Forgot your password?". If this was not you, ignore this email. Your account has not changed.',
+    outro: 'If you forgot your password, choose "Log in with email" and then "Forgot your password?". If you did not try to sign up, ignore this email. Your account has not changed.',
   })
 }
 
 export function sendPasswordResetEmail(event: RequestEvent, email: string, token: string) {
   return sendEmail(event, email, {
     subject: 'Reset your DORS 2027 password',
-    intro: 'Someone, hopefully you, asked to reset the password of your DORS 2027 account. To choose a new password, open this link:',
+    intro: 'We received a request to reset the password of your DORS 2027 account. Choose a new password here:',
     link: { path: `/reset-password?token=${token}`, label: 'Choose a new password' },
-    outro: 'The link works for 1 hour. If this was not you, ignore this email and your password will stay the same.',
+    outro: 'The link works for 1 hour. If you did not ask for this, ignore this email and your password will stay the same.',
   })
 }
 
 export function sendEmailChangeEmail(event: RequestEvent, email: string, token: string) {
   return sendEmail(event, email, {
     subject: 'Confirm your new email for DORS 2027',
-    intro: 'Someone, hopefully you, asked to use this email address for their DORS 2027 account. To confirm it, open this link:',
+    intro: 'We received a request to use this email address for a DORS 2027 account. Confirm it here:',
     link: { path: `/confirm-new-email?token=${token}`, label: 'Confirm your new email' },
-    outro: 'The link works for 24 hours. If this was not you, ignore this email and nothing will change.',
+    outro: 'The link works for 24 hours. If you did not ask for this, ignore this email and nothing will change.',
   })
 }
 
 export function sendEmailChangeNoticeEmail(event: RequestEvent, email: string) {
   return sendEmail(event, email, {
     subject: 'Your DORS 2027 email is about to change',
-    intro: 'Someone, hopefully you, asked to use a different email address for your DORS 2027 account. If this was you, ignore this email. If it was not, someone knows your password. Choose a new one right away, which also cancels the change:',
+    intro: 'We received a request to change the email address of your DORS 2027 account. If this was you, ignore this email. If it was not, someone knows your password. Choose a new one right away, which also cancels the change:',
     link: { path: '/forgot-password', label: 'Reset your password' },
     outro: 'If you do not get an email with a link to reset it, the address was already changed. In that case, contact the DORS organisers.',
   })
@@ -73,7 +73,8 @@ export function sendSpeakerInvitationEmail(event: RequestEvent, email: string) {
 
 // Never include the name: anyone can send any text to any recipient that way.
 async function sendEmail(event: RequestEvent, email: string, { subject, intro, link, outro }: Mail) {
-  const href = new URL(link.path, appOrigin(event)).href
+  const origin = appOrigin(event)
+  const href = new URL(link.path, origin).href
   const { smtpHost, smtpPort, smtpLogin, smtpKey, senderEmail, senderName } = useRuntimeConfig().brevo
   if (!smtpLogin || !smtpKey || !senderEmail) {
     if (import.meta.dev) {
@@ -100,7 +101,13 @@ async function sendEmail(event: RequestEvent, email: string, { subject, intro, l
       to: { name: '', address: email },
       subject,
       text: `${intro}\n\n${href}\n\n${outro}\n`,
-      html: `<p>${intro}</p><p><a href="${href}">${link.label}</a></p><p>${outro}</p>`,
+      html: mailHtml({
+        subject,
+        intro,
+        link: { href, label: link.label },
+        outro,
+        bannerUrl: new URL('/email-banner.jpg', origin).href,
+      }),
     })
   }
   catch (error) {

@@ -19,8 +19,8 @@ export async function startMailServer(mailbox: string) {
     },
     onData(stream, session, done) {
       simpleParser(stream)
-        .then(({ subject, text }) => appendFile(mailbox, session.envelope.rcptTo
-          .map(({ address }) => `${JSON.stringify({ to: address, subject, text })}\n`).join('')))
+        .then(({ subject, text, html }) => appendFile(mailbox, session.envelope.rcptTo
+          .map(({ address }) => `${JSON.stringify({ to: address, subject, text, html })}\n`).join('')))
         .then(() => done(), done)
     },
   })
