@@ -10,6 +10,7 @@ import { drizzle } from 'drizzle-orm/postgres-js'
 import { migrate } from 'drizzle-orm/postgres-js/migrator'
 import postgres from 'postgres'
 import type { TestProject } from 'vitest/node'
+import { SMTP_KEY, SMTP_LOGIN, startMailServer } from './mail-server'
 
 const DATABASE = 'dors_test'
 // Never read from NUXT_DATABASE_URL, which is the development database.
@@ -81,6 +82,7 @@ export default async function setup(project: TestProject) {
   const uploadsDir = join(tempDir, 'uploads')
   const mailbox = join(tempDir, 'mailbox.jsonl')
   await writeFile(mailbox, '')
+  const mailServer = await startMailServer(mailbox)
   const port = await freePort()
   const baseUrl = `http://127.0.0.1:${port}`
 
@@ -92,12 +94,14 @@ export default async function setup(project: TestProject) {
       NODE_ENV: 'production',
       HOST: '127.0.0.1',
       PORT: String(port),
-      TEST_MAILBOX: mailbox,
       NUXT_DATABASE_URL: databaseUrl,
       NUXT_UPLOADS_DIR: uploadsDir,
       NUXT_APP_SECRET: 'only-for-tests-only-for-tests-only-for-tests',
       NUXT_APP_URL: 'https://dors.test',
-      NUXT_BREVO_API_KEY: 'test',
+      NUXT_BREVO_SMTP_HOST: '127.0.0.1',
+      NUXT_BREVO_SMTP_PORT: String(mailServer.port),
+      NUXT_BREVO_SMTP_LOGIN: SMTP_LOGIN,
+      NUXT_BREVO_SMTP_KEY: SMTP_KEY,
       NUXT_BREVO_SENDER_EMAIL: 'dors@example.com',
       NUXT_OAUTH_GOOGLE_CLIENT_ID: 'test',
       NUXT_OAUTH_GOOGLE_CLIENT_SECRET: 'test',
@@ -116,6 +120,7 @@ export default async function setup(project: TestProject) {
       server.kill('SIGKILL')
       await closed
     }
+    await mailServer.close()
     await rm(tempDir, { recursive: true, force: true })
   }
 

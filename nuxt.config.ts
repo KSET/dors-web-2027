@@ -14,7 +14,14 @@ export default defineNuxtConfig({
     databaseUrl: '',
     uploadsDir: '.data/uploads',
     session: { maxAge: 60 * 60 * 24 * 7 },
-    brevo: { apiKey: '', senderEmail: '', senderName: 'DORS 2027' },
+    brevo: {
+      smtpHost: 'smtp-relay.brevo.com',
+      smtpPort: 587,
+      smtpLogin: '',
+      smtpKey: '',
+      senderEmail: '',
+      senderName: 'DORS 2027',
+    },
     oauth: { google: { clientId: '', clientSecret: '' } },
   },
 

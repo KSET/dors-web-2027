@@ -1,18 +1,9 @@
 // Loaded into the tested server before its own code. No request may leave the machine:
-// Brevo and Google get fake answers, and everything else fails.
-import { appendFileSync } from 'node:fs'
-
+// Google gets fake answers, and everything else fails. Emails go to the server in mail-server.ts.
 globalThis.fetch = async (input, init) => {
   const request = new Request(input, init)
   const { host, pathname } = new URL(request.url)
 
-  if (host === 'api.brevo.com') {
-    const { to, subject, textContent } = await request.json()
-    const email = to[0].email
-    if (email.startsWith('undeliverable')) return Response.json({ code: 'invalid_parameter' }, { status: 400 })
-    appendFileSync(process.env.TEST_MAILBOX, `${JSON.stringify({ to: email, subject, text: textContent })}\n`)
-    return Response.json({ messageId: 'test' }, { status: 201 })
-  }
   // The tests put the wanted Google profile in the code, and it comes back as the token.
   if (host === 'oauth2.googleapis.com' && pathname === '/token') {
     const text = await request.text()

@@ -1,3 +1,4 @@
+import { createTransport } from 'nodemailer'
 import { createError, getRequestURL, useRuntimeConfig, type RequestEvent } from 'nuxt/server'
 
 // The Host header can be forged, so production links use NUXT_APP_URL.
@@ -73,33 +74,38 @@ export function sendSpeakerInvitationEmail(event: RequestEvent, email: string) {
 // Never include the name: anyone can send any text to any recipient that way.
 async function sendEmail(event: RequestEvent, email: string, { subject, intro, link, outro }: Mail) {
   const href = new URL(link.path, appOrigin(event)).href
-  const { apiKey, senderEmail, senderName } = useRuntimeConfig().brevo
-  if (!apiKey || !senderEmail) {
+  const { smtpHost, smtpPort, smtpLogin, smtpKey, senderEmail, senderName } = useRuntimeConfig().brevo
+  if (!smtpLogin || !smtpKey || !senderEmail) {
     if (import.meta.dev) {
       console.info(`Brevo is not configured. "${subject}" for ${email}: ${href}`)
       return
     }
-    console.error('NUXT_BREVO_API_KEY or NUXT_BREVO_SENDER_EMAIL is not set')
+    console.error('NUXT_BREVO_SMTP_LOGIN, NUXT_BREVO_SMTP_KEY or NUXT_BREVO_SENDER_EMAIL is not set')
     throw createError({ status: 503, statusText: 'Service Unavailable' })
   }
 
+  const transport = createTransport({
+    host: smtpHost,
+    port: smtpPort,
+    // Never send the key unencrypted. Only the tests use a server on this machine.
+    requireTLS: smtpHost !== '127.0.0.1',
+    auth: { user: smtpLogin, pass: smtpKey },
+    connectionTimeout: 10_000,
+    greetingTimeout: 10_000,
+    socketTimeout: 10_000,
+  })
   try {
-    await $fetch('https://api.brevo.com/v3/smtp/email', {
-      method: 'POST',
-      headers: { 'api-key': apiKey },
-      timeout: 10_000,
-      body: {
-        sender: { name: senderName, email: senderEmail },
-        to: [{ email }],
-        subject,
-        textContent: `${intro}\n\n${href}\n\n${outro}\n`,
-        htmlContent: `<p>${intro}</p><p><a href="${href}">${link.label}</a></p><p>${outro}</p>`,
-      },
+    await transport.sendMail({
+      from: { name: senderName, address: senderEmail },
+      to: { name: '', address: email },
+      subject,
+      text: `${intro}\n\n${href}\n\n${outro}\n`,
+      html: `<p>${intro}</p><p><a href="${href}">${link.label}</a></p><p>${outro}</p>`,
     })
   }
   catch (error) {
-    const { status, data } = error as { status?: number, data?: { code?: string } }
-    console.error('Brevo did not accept the email:', status ?? 'no response', data?.code ?? '')
+    const { code, responseCode } = error as { code?: string, responseCode?: number }
+    console.error('Brevo did not accept the email:', responseCode ?? 'no response', code ?? '')
     throw formError(502, { message: 'We could not send the email. Try again in a few minutes.' })
   }
 }
