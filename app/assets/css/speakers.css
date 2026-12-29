@@ -16,6 +16,7 @@
   --glow-highlight: 40%;
   --error: #ff8f85;
   --blue: #0074ef;
+  --blue-light: #6cb2ff;
   --muted: rgb(255 255 255 / 50%);
   min-height: 100vh;
   min-height: 100dvh;
@@ -34,6 +35,7 @@
 html:has(.speakers) {
   background: #00080e;
   color-scheme: dark;
+  scrollbar-gutter: stable;
 }
 body:has(.speakers) {
   margin: 0;

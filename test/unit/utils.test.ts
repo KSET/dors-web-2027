@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { z } from 'zod'
+import { describeAvailability } from '../../app/utils/availability'
 import { renderMarkdown } from '../../app/utils/markdown'
 import { allSlots, conference, conferenceYear, proposalsOpen, slotTimes } from '../../shared/utils/conference'
 import { contactSchema, fieldErrors, generalSchema, profileSchema, proposalDraftSchema, proposalSchema } from '../../shared/utils/proposal'
@@ -123,6 +124,20 @@ describe('fieldErrors', () => {
 
   it('leaves out errors that belong to no field', () => {
     expect(errorsOf(proposalDraftSchema, 'text')).toEqual({})
+  })
+})
+
+describe('describeAvailability', () => {
+  it('joins the half hours that follow each other', () => {
+    expect(describeAvailability(['2027-04-07T21:30', '2027-04-06T09:00', '2027-04-06T09:30', '2027-04-06T11:00'])).toEqual([
+      { day: expect.stringContaining('6 April'), text: '09:00–10:00, 11:00–11:30' },
+      { day: expect.stringContaining('7 April'), text: '21:30–22:00' },
+    ])
+  })
+
+  it('names a whole day and leaves out empty ones', () => {
+    expect(describeAvailability(allSlots.filter(slot => slot.startsWith('2027-04-07'))).map(({ text }) => text)).toEqual(['All day'])
+    expect(describeAvailability([])).toEqual([])
   })
 })
 

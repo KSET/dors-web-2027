@@ -8,12 +8,21 @@ const page = computed(() => {
   const value = Number(route.query.page)
   return Number.isSafeInteger(value) && value > 0 ? value : 1
 })
+const openId = computed(() => [route.query.user].flat()[0] || undefined)
 
 // The fixed key keeps the current rows on screen while the next ones load.
 const { data, error, status, refresh } = await useFetch('/api/admin/users', {
   key: 'admin-users',
   query: { search, page },
   lazy: true,
+  transform: async ({ users, ...rest }) => ({
+    ...rest,
+    users: await Promise.all(users.map(async ({ biography, availability, ...user }) => ({
+      ...user,
+      biographyHtml: await renderMarkdown(biography),
+      availability: describeAvailability(availability),
+    }))),
+  }),
 })
 await useAdminAccess(error)
 
@@ -33,173 +42,184 @@ const summary = computed(() => {
   return search.value ? `${count} matching “${search.value}”` : count
 })
 
-function usersLink(search: string, page = 1) {
+function usersLink(search: string, page = 1, user?: string) {
   return router.resolve({
     path: '/admin/users',
-    query: { search: search || undefined, page: page > 1 ? page : undefined },
+    query: { search: search || undefined, page: page > 1 ? page : undefined, user },
   }).href
 }
-
-// A fixed time zone and unabbreviated months render the same on the server and in every browser.
-const dateFormat = new Intl.DateTimeFormat('en-GB', {
-  day: 'numeric',
-  month: 'long',
-  year: 'numeric',
-  timeZone: 'Europe/Zagreb',
-})
+const openLink = (id?: string) => usersLink(search.value, page.value, id)
 
 function loginMethod({ hasPassword, hasGoogle }: { hasPassword: boolean, hasGoogle: boolean }) {
   if (hasPassword && hasGoogle) return 'Password and Google'
   return hasGoogle ? 'Google' : 'Password'
 }
+
+const proposalLink = (user: string, proposal: string) => router.resolve({ path: '/admin/proposals', query: { user, proposal } }).href
 </script>
 
 <template>
-  <div class="users">
-    <UiPageIntro title="Users">
-      <p role="status">
-        {{ summary }}
-      </p>
-    </UiPageIntro>
+  <AdminBrowser noun="user" :items="data?.users" :open-id="openId" :loading="loading" :failed="!!error" :title="({ name }) => name" :link="openLink">
+    <template #controls>
+      <UiPageIntro title="Users">
+        <p role="status">
+          {{ summary }}
+        </p>
+      </UiPageIntro>
+      <form class="search" role="search" action="/admin/users" @submit.prevent="navigateTo(usersLink(term.trim()))">
+        <UiFormField v-model="term" name="search" label="Search by name or email" type="search" maxlength="100" autocomplete="off" :required="false" />
+        <UiButton type="submit">
+          Search
+        </UiButton>
+      </form>
+    </template>
 
-    <form class="search" role="search" action="/admin/users" @submit.prevent="navigateTo(usersLink(term.trim()))">
-      <UiFormField v-model="term" name="search" label="Search by name or email" type="search" maxlength="100" autocomplete="off" :required="false" />
-      <UiButton type="submit">
-        Search
-      </UiButton>
-      <UiButton v-if="search" :to="usersLink('')" aria-current-value="false">
-        Clear
-      </UiButton>
-    </form>
+    <template #item="{ item: user }">
+      <span>{{ user.email }}</span>
+      <span v-if="user.isAdmin" class="tag">Admin</span>
+    </template>
 
-    <template v-if="error && !loading">
-      <UiErrorText role="alert">
-        {{ error.status === 422 ? 'This search does not work. Use at most 100 characters.' : 'The users could not be loaded. Try again in a few minutes.' }}
-      </UiErrorText>
-      <div>
+    <template #message>
+      <div v-if="error && !loading" class="message">
+        <UiErrorText role="alert">
+          {{ error.status === 422 ? 'This search does not work. Use at most 100 characters.' : 'The users could not be loaded. Try again in a few minutes.' }}
+        </UiErrorText>
         <UiButton @click="refresh()">
           Try again
         </UiButton>
       </div>
+      <template v-else-if="data">
+        <div v-if="!data.users.length && !loading" class="message">
+          <p>
+            <template v-if="data.total">
+              Page {{ page }} does not exist. Go back to see the last page.
+            </template>
+            <template v-else-if="search">
+              Nobody matches “{{ search }}”. Check the spelling or try a shorter term.
+            </template>
+            <template v-else>
+              Nobody has created an account yet.
+            </template>
+          </p>
+          <UiButton v-if="search && !data.total" :to="usersLink('')" aria-current-value="false">
+            Clear search
+          </UiButton>
+        </div>
+        <AdminPages :page="page" :page-count="pageCount" :link="page => usersLink(search, page)" />
+      </template>
     </template>
 
-    <template v-else-if="data">
-      <div v-if="data.users.length" class="table" :class="{ loading }" role="region" aria-label="Users" tabindex="0" :aria-busy="loading">
-        <table>
-          <thead>
-            <tr>
-              <th scope="col">
-                Name
-              </th>
-              <th scope="col">
-                Email
-              </th>
-              <th scope="col">
-                Login method
-              </th>
-              <th scope="col">
-                Joined
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="user in data.users" :key="user.id">
-              <td>{{ user.name }}</td>
-              <td>{{ user.email }}</td>
-              <td class="short">
-                {{ loginMethod(user) }}
-              </td>
-              <td class="short">
-                <time :datetime="user.createdAt">{{ dateFormat.format(new Date(user.createdAt)) }}</time>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      <p v-else-if="!loading">
-        <template v-if="data.total">
-          Page {{ page }} does not exist. Go back to see the last page.
-        </template>
-        <template v-else-if="search">
-          Nobody matches this search. Check the spelling or try a shorter term.
-        </template>
-        <template v-else>
-          Nobody has created an account yet.
-        </template>
-      </p>
+    <template #reader="{ item: user }">
+      <header class="person">
+        <img v-if="user.pictureId" :key="user.pictureId" class="picture" :src="`/api/uploads/${user.pictureId}`" alt="Profile picture">
+        <div>
+          <h2>{{ user.name }}</h2>
+          <a :href="`mailto:${user.email}`">{{ user.email }}</a>
+        </div>
+      </header>
 
-      <!-- These links share the path of this page, so NuxtLink would mark them as current. -->
-      <nav v-if="pageCount > 1 || page > 1" class="pages" aria-label="Pages">
-        <UiButton v-if="page > 1" :to="usersLink(search, Math.min(page - 1, pageCount))" aria-current-value="false">
-          Previous
-        </UiButton>
-        <UiButton v-else disabled>
-          Previous
-        </UiButton>
-        <span>Page {{ page }} of {{ pageCount }}</span>
-        <UiButton v-if="page < pageCount" :to="usersLink(search, page + 1)" aria-current-value="false">
-          Next
-        </UiButton>
-        <UiButton v-else disabled>
-          Next
-        </UiButton>
-      </nav>
+      <dl class="facts">
+        <div>
+          <dt>Login</dt>
+          <dd>{{ loginMethod(user) }}</dd>
+        </div>
+        <div>
+          <dt>Joined</dt>
+          <dd><time :datetime="user.createdAt">{{ formatDate(user.createdAt) }}</time></dd>
+        </div>
+        <div v-if="user.isAdmin">
+          <dt>Access</dt>
+          <dd>Admin</dd>
+        </div>
+      </dl>
+
+      <section>
+        <h3>Biography</h3>
+        <UiMarkdownText v-if="user.biographyHtml" class="text" :html="user.biographyHtml" />
+        <p v-else class="muted">
+          Nothing written yet.
+        </p>
+      </section>
+
+      <section>
+        <h3>Proposals</h3>
+        <ul v-if="user.proposals.length" class="proposals">
+          <li v-for="{ id, title, state } in user.proposals" :key="id">
+            <NuxtLink :to="proposalLink(user.id, id)">
+              {{ title || 'Untitled' }}
+            </NuxtLink>
+            <span>{{ state === 'draft' ? 'Draft' : 'Submitted' }}</span>
+          </li>
+        </ul>
+        <p v-else class="muted">
+          No proposals for this conference.
+        </p>
+      </section>
+
+      <section>
+        <h3>Availability</h3>
+        <dl v-if="user.availability.length" class="details">
+          <div v-for="{ day, text } in user.availability" :key="day">
+            <dt>{{ day }}</dt>
+            <dd>{{ text }}</dd>
+          </div>
+        </dl>
+        <p v-else class="muted">
+          Not filled in.
+        </p>
+      </section>
+
+      <section>
+        <h3>Contact</h3>
+        <dl class="details">
+          <div>
+            <dt>Matrix ID</dt>
+            <dd>{{ user.matrixId || 'Not filled in' }}</dd>
+          </div>
+          <div>
+            <dt>Extra contact details</dt>
+            <dd>{{ user.contactDetails || 'Not filled in' }}</dd>
+          </div>
+          <div v-if="user.useGravatar">
+            <dt>Profile picture</dt>
+            <dd>Asked to use the one from Gravatar</dd>
+          </div>
+        </dl>
+      </section>
     </template>
-  </div>
+  </AdminBrowser>
 </template>
 
 <style scoped>
-.users {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 32px;
+.tag {
+  padding-inline: 6px;
+  outline: 1px solid var(--stroke-highlight);
+  outline-offset: -1px;
 }
-.search {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 8px;
-}
-.search > :first-child {
-  flex: 1 1 240px;
-  max-width: 440px;
-}
-.table {
-  overflow-x: auto;
-  transition: opacity 200ms ease-in-out;
-}
-.table:focus-visible {
-  outline: 2px solid var(--white);
-  outline-offset: 3px;
-}
-.loading {
-  opacity: 0.5;
-}
-table {
-  width: 100%;
-  min-width: 720px;
-  border-collapse: collapse;
-}
-th,
-td {
-  padding: 12px 16px 12px 0;
-  text-align: left;
-  vertical-align: top;
-  overflow-wrap: anywhere;
-  border-bottom: 2px solid var(--stroke-light);
-}
-th {
-  font-weight: 500;
-  border-color: var(--stroke-highlight);
-}
-.short {
-  white-space: nowrap;
-}
-.pages {
-  display: flex;
-  flex-wrap: wrap;
+.person {
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
+}
+.person > :only-child {
+  grid-column: 1 / -1;
+}
+.picture {
+  width: 96px;
+  height: 96px;
+  margin-right: 8px;
+  object-fit: cover;
+  border-radius: 50%;
+}
+.proposals {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.proposals li {
+  display: flex;
   justify-content: space-between;
-  gap: 8px;
+  gap: 24px;
 }
 </style>

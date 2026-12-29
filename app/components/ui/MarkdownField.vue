@@ -65,9 +65,7 @@ watch(() => props.error, (error) => {
           </UiButton>
         </div>
         <div :id="`${name}-panel`" role="tabpanel" :aria-labelledby="`${name}-${preview ? 'preview' : 'text'}-tab`">
-          <!-- renderMarkdown escapes all HTML in the text. -->
-          <!-- eslint-disable-next-line vue/no-v-html -->
-          <div v-if="preview && html" class="control box preview" tabindex="0" v-html="html" />
+          <UiMarkdownText v-if="preview && html" class="control box preview" tabindex="0" :html="html" />
           <div v-else-if="preview" class="control box preview muted" tabindex="0">
             Nothing to preview yet.
           </div>
@@ -115,29 +113,9 @@ textarea::-webkit-resizer {
 }
 .preview {
   overflow: auto;
-  letter-spacing: normal;
-  overflow-wrap: anywhere;
 }
 .preview:focus-visible {
   outline: 2px solid var(--white);
   outline-offset: 3px;
-}
-.preview :deep(> :first-child) {
-  margin-top: 0;
-}
-.preview :deep(:is(p, ul, ol, pre, blockquote, table)) {
-  margin: 0 0 12px;
-}
-.preview :deep(:is(h1, h2, h3, h4, h5, h6)) {
-  margin: 16px 0 8px;
-  font-size: 18px;
-  font-weight: 700;
-  line-height: 25px;
-}
-.preview :deep(a) {
-  color: var(--blue);
-}
-.preview :deep(pre) {
-  overflow-x: auto;
 }
 </style>
