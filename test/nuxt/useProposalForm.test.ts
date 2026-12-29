@@ -196,11 +196,23 @@ describe('discarding changes', () => {
     const confirm = vi.fn(() => false)
     vi.stubGlobal('confirm', confirm)
     const { form, confirmDiscard } = useProposalForm()
-    expect(confirmDiscard()).toBe(true)
+    expect(confirmDiscard('open the other proposal')).toBe(true)
     expect(confirm).not.toHaveBeenCalled()
     form.value.title = 'Talk'
-    expect(confirmDiscard()).toBe(false)
+    expect(confirmDiscard('open the other proposal')).toBe(false)
     expect(confirm).toHaveBeenCalledTimes(1)
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining('unsaved changes to “Talk”. Discard them and open the other proposal?'))
     vi.unstubAllGlobals()
+  })
+
+  it('continues the same proposal unless it was changed somewhere else', async () => {
+    let updatedAt = FIRST
+    fakeApi({ [`GET /api/proposals/${ID}`]: () => ({ id: ID, state: 'draft', updatedAt, ...content() }) })
+    const { form, canContinue } = useProposalForm()
+    Object.assign(form.value, { id: ID, updatedAt: FIRST, ...content({ title: 'Changed' }), saved: content() })
+    expect(await canContinue(ID)).toBe(true)
+    expect(await canContinue('another')).toBe(false)
+    updatedAt = SECOND
+    expect(await canContinue(ID)).toBe(false)
   })
 })

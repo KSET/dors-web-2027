@@ -1,6 +1,6 @@
 <script setup lang="ts">
 const route = useRoute()
-const { form, restore, keep, confirmDiscard, startNew, open, refreshSaved } = useProposalForm()
+const { form, restore, keep, confirmOpen, canContinue, startNew, open, refreshSaved } = useProposalForm()
 const { loggedIn, user } = useUserSession()
 const uploading = useUploading()
 const saving = useProposalSaving()
@@ -17,8 +17,9 @@ async function openFromLink() {
   if (typeof id !== 'string') return
   if (!loggedIn.value) return navigateTo('/login')
   // An unfinished upload would end up in the opened proposal, and a save must finish first.
-  if (uploading.value || saving.value || !confirmDiscard()) return navigateTo('/open-call', { replace: true })
+  const isBusy = () => uploading.value > 0 || saving.value
   try {
+    if (isBusy() || await canContinue(id) || isBusy() || !confirmOpen(id)) return await navigateTo('/open-call', { replace: true })
     await open(id)
     await navigateTo('/open-call', { replace: true })
     version.value++

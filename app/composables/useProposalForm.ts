@@ -155,14 +155,24 @@ export function useProposalForm() {
     }
   }
 
-  function confirmDiscard() {
+  function confirmDiscard(next: string) {
     restore()
     if (!hasUnsavedChanges(form.value)) return true
-    return confirm(`You have unsaved changes to “${form.value.title || 'Untitled'}”. Discard them? Choose Cancel to go back to them.`)
+    return confirm(`The form still has unsaved changes to “${form.value.title || 'Untitled'}”. Discard them and ${next}? Choose Cancel to go back to them.`)
+  }
+
+  const confirmOpen = (id: string) => confirmDiscard(form.value.id === id ? 'open its latest saved version' : 'open the other proposal')
+
+  // False if the proposal was changed somewhere else, because then these changes can not be saved.
+  async function canContinue(id: string) {
+    restore()
+    if (form.value.id !== id || !hasUnsavedChanges(form.value)) return false
+    const { updatedAt } = await $fetch(`/api/proposals/${id}`)
+    return form.value.id === id && form.value.updatedAt === updatedAt
   }
 
   async function startNew() {
-    if (confirmDiscard()) await reset()
+    if (confirmDiscard('create a new proposal')) await reset()
     await navigateTo('/open-call')
   }
 
@@ -295,5 +305,5 @@ export function useProposalForm() {
     }
   }
 
-  return { form, errors, restore, keep, reset, confirmDiscard, startNew, open, refreshSaved, loadContact, save }
+  return { form, errors, restore, keep, reset, confirmDiscard, confirmOpen, canContinue, startNew, open, refreshSaved, loadContact, save }
 }
