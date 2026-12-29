@@ -41,3 +41,13 @@ export const resetPasswordSchema = z.object({
   token: confirmSchema.shape.token,
   ...newPassword,
 }).refine(passwordsMatch, mismatch)
+
+export const accountSchema = z.object({
+  currentPassword: loginSchema.shape.password,
+  email,
+  // Empty keeps the current password.
+  password: z.union([z.literal(''), newPassword.password], 'Use 8 to 128 characters.'),
+  passwordRepeat: z.string(),
+}).refine(passwordsMatch, { path: ['passwordRepeat'], message: 'The passwords do not match.' })
+
+export const confirmNewEmailSchema = z.object({ token: confirmSchema.shape.token })

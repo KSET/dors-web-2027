@@ -13,6 +13,11 @@ export const FORGOT_PER_IP: Limit = { max: 20, windowMs: 60 * MINUTE }
 export const FORGOT_PER_EMAIL: Limit = { max: 5, windowMs: 60 * MINUTE }
 export const RESET_PER_IP: Limit = { max: 30, windowMs: 15 * MINUTE }
 export const CONFIRM_PER_IP: Limit = { max: 30, windowMs: 15 * MINUTE }
+export const UPLOAD_PER_USER: Limit = { max: 60, windowMs: 60 * MINUTE }
+export const INVITE_PER_USER: Limit = { max: 10, windowMs: 60 * MINUTE }
+export const INVITE_PER_EMAIL: Limit = { max: 5, windowMs: 60 * MINUTE }
+export const ACCOUNT_CHANGE_PER_USER: Limit = { max: 10, windowMs: 15 * MINUTE }
+export const EMAIL_CHANGE_PER_EMAIL: Limit = { max: 5, windowMs: 60 * MINUTE }
 
 const MAX_KEYS = 10_000
 

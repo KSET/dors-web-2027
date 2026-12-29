@@ -28,11 +28,15 @@
   --glow-default: 20%;
   --glow-highlight: 40%;
   --error: #ff8f85;
+  --blue: #0074ef;
+  --muted: rgb(255 255 255 / 50%);
   min-height: 100vh;
   min-height: 100dvh;
   color: var(--white);
   background: var(--black);
-  font: 500 16px/1.366 'Manrope', system-ui, sans-serif;
+  font: 500 16px/22px 'Manrope', system-ui, sans-serif;
+  /* macOS would otherwise draw the text bolder than in the design. */
+  -webkit-font-smoothing: antialiased;
 }
 .speakers,
 .speakers *,
@@ -56,18 +60,45 @@ body:has(.speakers) {
 .speakers-main:has(.admin) {
   max-width: 1080px;
 }
+.speakers-main:has(.propose) {
+  max-width: 1048px;
+}
 .speakers h1,
 .speakers p {
   margin: 0;
   overflow-wrap: anywhere;
 }
-.speakers h1 {
+.speakers h1,
+.speakers h2 {
+  margin: 0;
   font-size: 22px;
   font-weight: 500;
+  line-height: 30px;
 }
 .column {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 60px;
+}
+.section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+}
+.fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 32px;
+}
+.muted {
+  color: var(--muted);
+}
+.muted a {
+  color: var(--blue);
+  text-decoration: none;
+}
+.muted a:hover {
+  text-decoration: underline;
 }
 /* :where() lets components override the hover style. */
 .control {
@@ -86,6 +117,26 @@ body:has(.speakers) {
   border-color: var(--stroke-medium);
 }
 
+.input {
+  width: 100%;
+}
+.input::placeholder {
+  color: var(--white);
+  opacity: 0.5;
+}
+.input:focus {
+  --glow: 0%;
+  border-color: var(--stroke-highlight);
+  outline: 2px solid transparent;
+}
+.input[aria-invalid='true'] {
+  border-color: var(--error);
+}
+.input[aria-invalid='true']:focus {
+  outline: 2px solid var(--stroke-highlight);
+  outline-offset: 2px;
+}
+
 .visually-hidden {
   position: absolute;
   width: 1px;
@@ -99,8 +150,14 @@ body:has(.speakers) {
   .speakers-main {
     padding-block: 60px;
   }
-  .speakers h1 {
+  .speakers h1,
+  .speakers h2 {
     font-size: 34px;
+    line-height: 46px;
+  }
+  .speakers h2.small {
+    font-size: 24px;
+    line-height: 33px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -17,12 +17,14 @@
   },
   "dependencies": {
     "drizzle-orm": "^0.45.4",
+    "markdown-it": "^15.2.2",
     "nuxt": "^4.7.1",
     "nuxt-auth-utils": "^0.6.5",
     "postgres": "^4.4.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@types/node": "^24.19.5",
     "drizzle-kit": "^0.31.11",
     "typescript": "^6.0.3",
     "vue-tsc": "^3.4.5"

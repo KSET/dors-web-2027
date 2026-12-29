@@ -9,6 +9,7 @@ dist-ssr
 
 /dev
 /docker-data
+.data
 *.local
 docker-compose.override.yml
 docker-compose.override.yaml

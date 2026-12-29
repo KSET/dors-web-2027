@@ -56,6 +56,7 @@ const offsets = Array.from({ length: PANELS }, (_, i) => i - PANELS / 2 + 0.5)
   position: relative;
   margin: 0;
   font-size: 26px;
+  line-height: 1.366;
 }
 @media (min-width: 768px) {
   .glass {

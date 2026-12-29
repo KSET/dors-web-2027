@@ -12,6 +12,7 @@ export default defineNuxtConfig({
 
   runtimeConfig: {
     databaseUrl: '',
+    uploadsDir: '.data/uploads',
     session: { maxAge: 60 * 60 * 24 * 7 },
     brevo: { apiKey: '', senderEmail: '', senderName: 'DORS 2027' },
     oauth: { google: { clientId: '', clientSecret: '' } },
@@ -26,6 +27,9 @@ export default defineNuxtConfig({
     '/forgot-password': noStore,
     '/reset-password': noStore,
     '/account': noStore,
+    '/profile': noStore,
+    '/confirm-new-email': noStore,
+    '/open-call/**': noStore,
     '/admin/**': noStore,
     '/auth/**': noStore,
     '/api/**': noStore,

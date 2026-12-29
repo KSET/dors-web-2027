@@ -3,7 +3,7 @@
     <UiPageIntro title="Admin" />
     <ul>
       <li v-for="{ label, path, description } in adminSections" :key="path">
-        <NuxtLink class="control section" :to="path">
+        <NuxtLink class="control card" :to="path">
           <span class="label">{{ label }}</span>
           <span>{{ description }}</span>
         </NuxtLink>
@@ -25,7 +25,7 @@ ul {
   padding: 0;
   list-style: none;
 }
-.section {
+.card {
   display: grid;
   align-content: start;
   gap: 8px;
@@ -33,11 +33,12 @@ ul {
   padding: 16px;
   text-decoration: none;
 }
-.section:focus-visible {
+.card:focus-visible {
   outline: 2px solid var(--white);
   outline-offset: 3px;
 }
 .label {
   font-size: 22px;
+  line-height: 30px;
 }
 </style>

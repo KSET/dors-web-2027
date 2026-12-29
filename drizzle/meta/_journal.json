@@ -29,6 +29,27 @@
       "when": 1798338399359,
       "tag": "0003_add_user_admin",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798413517249,
+      "tag": "0004_add_proposals",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798420092803,
+      "tag": "0005_add_proposal_year",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798420908917,
+      "tag": "0006_add_invited_speaker",
+      "breakpoints": true
     }
   ]
 }

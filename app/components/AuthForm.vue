@@ -4,8 +4,10 @@ defineProps<{
   pending: boolean
   pendingLabel: string
   message?: string
+  back?: string
 }>()
 const emit = defineEmits<{ submit: [] }>()
+const proposing = useProposing()
 </script>
 
 <template>
@@ -18,42 +20,14 @@ const emit = defineEmits<{ submit: [] }>()
       </UiErrorText>
       <slot />
     </div>
-    <div class="actions">
-      <UiButton to="/login">
-        Back
-      </UiButton>
-      <UiButton class="submit" variant="primary" type="submit" :aria-disabled="pending || undefined">
-        {{ pending ? pendingLabel : 'Continue' }}
-        <UiIcon v-if="!pending" name="arrow-right" />
-      </UiButton>
-    </div>
+    <FormActions :back="back ?? (proposing ? '/open-call/account' : '/login')" :pending="pending" :pending-label="pendingLabel">
+      <slot name="actions" />
+    </FormActions>
   </form>
 </template>
 
 <style scoped>
-.fields {
-  display: grid;
-  gap: 32px;
-}
 .form-message:empty {
   position: absolute;
-}
-.actions {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 32px;
-}
-.submit {
-  width: 100%;
-}
-@media (min-width: 768px) {
-  .actions {
-    flex-direction: row;
-    justify-content: space-between;
-  }
-  .submit {
-    width: auto;
-  }
 }
 </style>

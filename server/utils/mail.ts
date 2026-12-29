@@ -43,6 +43,33 @@ export function sendPasswordResetEmail(event: RequestEvent, email: string, token
   })
 }
 
+export function sendEmailChangeEmail(event: RequestEvent, email: string, token: string) {
+  return sendEmail(event, email, {
+    subject: 'Confirm your new email for DORS 2027',
+    intro: 'Someone, hopefully you, asked to use this email address for their DORS 2027 account. To confirm it, open this link:',
+    link: { path: `/confirm-new-email?token=${token}`, label: 'Confirm your new email' },
+    outro: 'The link works for 24 hours. If this was not you, ignore this email and nothing will change.',
+  })
+}
+
+export function sendEmailChangeNoticeEmail(event: RequestEvent, email: string) {
+  return sendEmail(event, email, {
+    subject: 'Your DORS 2027 email is about to change',
+    intro: 'Someone, hopefully you, asked to use a different email address for your DORS 2027 account. If this was you, ignore this email. If it was not, someone knows your password. Choose a new one right away, which also cancels the change:',
+    link: { path: '/forgot-password', label: 'Reset your password' },
+    outro: 'If you do not get an email with a link to reset it, the address was already changed. In that case, contact the DORS organisers.',
+  })
+}
+
+export function sendSpeakerInvitationEmail(event: RequestEvent, email: string) {
+  return sendEmail(event, email, {
+    subject: 'You were added as a speaker for DORS 2027',
+    intro: 'Someone added you as an additional speaker on their proposal for DORS 2027. To take part, create an account here:',
+    link: { path: '/login', label: 'Create an account' },
+    outro: 'If you did not expect this, ignore this email.',
+  })
+}
+
 // Never include the name: anyone can send any text to any recipient that way.
 async function sendEmail(event: RequestEvent, email: string, { subject, intro, link, outro }: Mail) {
   const href = new URL(link.path, appOrigin(event)).href

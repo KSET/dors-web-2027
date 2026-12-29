@@ -1,6 +1,6 @@
 import { and, eq, gt, sql } from 'drizzle-orm'
 import { defineEventHandler } from 'nuxt/server'
-import { passwordResets, users } from '../../database/schema'
+import { emailChanges, passwordResets, users } from '../../database/schema'
 
 export default defineEventHandler(async (event) => {
   consumeRateLimit(event, `reset:ip:${clientIP(event)}`, RESET_PER_IP)
@@ -15,6 +15,8 @@ export default defineEventHandler(async (event) => {
       .returning()
     if (!reset) return
     await tx.delete(passwordResets).where(eq(passwordResets.userId, reset.userId))
+    // Someone who knew the old password may have asked to change the email.
+    await tx.delete(emailChanges).where(eq(emailChanges.userId, reset.userId))
     const [updated] = await tx.update(users)
       .set({ passwordHash, sessionVersion: sql`${users.sessionVersion} + 1` })
       .where(eq(users.id, reset.userId))

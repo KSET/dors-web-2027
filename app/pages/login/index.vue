@@ -1,13 +1,8 @@
 <script setup lang="ts">
-definePageMeta({ middleware: 'guest' })
+definePageMeta({ middleware: ['guest', 'not-proposing'] })
 useHead({ title: 'Log in or sign up' })
 
-const errors: Record<string, string> = {
-  'email-taken': 'An account with your Google email address already exists. Log in with email instead.',
-  'google': 'Google login did not work. Try again, or log in with email.',
-}
-const route = useRoute()
-const error = computed(() => errors[String(route.query.error)])
+const error = useGoogleError()
 </script>
 
 <template>
@@ -22,21 +17,7 @@ const error = computed(() => errors[String(route.query.error)])
         {{ error }}
       </UiErrorText>
     </UiPageIntro>
-    <div class="choices">
-      <div class="google">
-        <UiButton to="/auth/google" external aria-describedby="google-note">
-          Continue with Google
-          <UiIcon name="google" />
-        </UiButton>
-        <span id="google-note" class="note">(Recommended)</span>
-      </div>
-      <UiButton to="/login/email">
-        Log in with email
-      </UiButton>
-      <UiButton to="/register">
-        Create an account with email
-      </UiButton>
-    </div>
+    <LoginChoices email-path="/login/email" register-path="/register" />
     <div>
       <!-- A full page load: the coming-soon page ships without scripts. -->
       <UiButton to="/" external>
@@ -45,29 +26,3 @@ const error = computed(() => errors[String(route.query.error)])
     </div>
   </div>
 </template>
-
-<style scoped>
-.choices {
-  display: grid;
-  gap: 8px;
-}
-.google {
-  display: grid;
-  gap: 8px;
-  padding-bottom: 32px;
-}
-.note {
-  text-align: center;
-  opacity: 0.5;
-}
-@media (min-width: 768px) {
-  .choices {
-    justify-items: start;
-  }
-  .google {
-    display: flex;
-    align-items: center;
-    padding-bottom: 0;
-  }
-}
-</style>

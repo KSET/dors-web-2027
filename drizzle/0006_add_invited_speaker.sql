@@ -1,0 +1,1 @@
+ALTER TABLE "proposals" ADD COLUMN "invited_speaker" text DEFAULT '' NOT NULL;

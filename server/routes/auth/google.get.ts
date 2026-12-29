@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm'
-import { defineEventHandler, sendRedirect } from 'nuxt/server'
+import { defineEventHandler, getCookie, sendRedirect, type RequestEvent } from 'nuxt/server'
 import { z } from 'zod'
 import { users } from '../../database/schema'
 
@@ -10,12 +10,17 @@ const googleUserSchema = z.object({
   name: z.string().trim().optional(),
 })
 
+const isProposing = (event: RequestEvent) => getCookie(event, PROPOSING_COOKIE) === 'true'
+
+const redirectToError = (event: RequestEvent, error: 'google' | 'email-taken') =>
+  sendRedirect(event, `${isProposing(event) ? '/open-call/account' : '/login'}?error=${error}`)
+
 const handleGoogleLogin = defineOAuthGoogleEventHandler({
   async onSuccess(event, { user: profile }) {
     const parsed = googleUserSchema.safeParse(profile)
     if (!parsed.success) {
       console.error('Google login: profile is incomplete or its email is unverified')
-      return sendRedirect(event, '/login?error=google')
+      return redirectToError(event, 'google')
     }
     const { sub, email, name } = parsed.data
 
@@ -29,15 +34,15 @@ const handleGoogleLogin = defineOAuthGoogleEventHandler({
       // A parallel first login may have created the user.
       if (!user) [user] = await findByGoogleId()
       // The email belongs to another account. Never link the two.
-      if (!user) return sendRedirect(event, '/login?error=email-taken')
+      if (!user) return redirectToError(event, 'email-taken')
     }
 
     await startSession(event, user)
-    return sendRedirect(event, '/account')
+    return sendRedirect(event, isProposing(event) ? '/open-call/profile' : '/account')
   },
   onError(event, error) {
     console.error('Google login failed:', error.message)
-    return sendRedirect(event, '/login?error=google')
+    return redirectToError(event, 'google')
   },
 })
 
@@ -48,6 +53,6 @@ export default defineEventHandler(async (event) => {
   }
   catch (error) {
     console.error('Google login failed:', (error as Error).message)
-    return sendRedirect(event, '/login?error=google')
+    return redirectToError(event, 'google')
   }
 })

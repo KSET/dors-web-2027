@@ -9,6 +9,8 @@ services:
       NUXT_BREVO_SENDER_EMAIL: ${NUXT_BREVO_SENDER_EMAIL:?}
       NUXT_OAUTH_GOOGLE_CLIENT_ID: ${NUXT_OAUTH_GOOGLE_CLIENT_ID:?}
       NUXT_OAUTH_GOOGLE_CLIENT_SECRET: ${NUXT_OAUTH_GOOGLE_CLIENT_SECRET:?}
+    volumes:
+      - uploads:/app/uploads
     labels:
       - com.centurylinklabs.watchtower.enable=true
       - traefik.enable=true
@@ -37,3 +39,4 @@ networks:
 
 volumes:
   postgres:
+  uploads:
