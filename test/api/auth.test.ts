@@ -8,6 +8,13 @@ const NEW_PASSWORD = 'another long password'
 const registration = (email: string) => ({ name: 'Ana Anić', email, password: PASSWORD, passwordRepeat: PASSWORD })
 const reset = (token: string, password = NEW_PASSWORD) => ({ token, password, passwordRepeat: password })
 
+const waitForReset = (email: string) => vi.waitFor(async () => {
+  const mail = (await mailsTo(email)).find(({ subject }) => subject.startsWith('Reset'))
+  expect(mail).toBeDefined()
+  return mail!
+})
+const welcomesTo = async (email: string) => (await mailsTo(email)).filter(({ subject }) => subject === 'Welcome to DORS 2027')
+
 describe('creating an account', () => {
   it('creates it only after the emailed link and the password', async () => {
     const email = uniqueEmail()
@@ -55,8 +62,20 @@ describe('creating an account', () => {
     const known = await new Client().post('/api/auth/register', registration(email))
     const unknown = await new Client().post('/api/auth/register', registration(uniqueEmail()))
     expect(known).toEqual(unknown)
-    expect((await mailsTo(email)).at(-1)!.subject).toBe('You already have a DORS 2027 account')
+    expect((await mailsTo(email)).map(({ subject }) => subject)).toContain('You already have a DORS 2027 account')
     expect(await db.select().from(registrations).where(eq(registrations.email, email))).toEqual([])
+  })
+
+  it('welcomes the new user once, not again at the next login', async () => {
+    const { email } = await createUser()
+    await vi.waitFor(async () => expect(await welcomesTo(email)).toHaveLength(1))
+    const [mail] = await welcomesTo(email)
+    expect(mail!.text).toContain('https://dors.test/account')
+
+    await new Client().login(email)
+    await new Client().post('/api/auth/forgot-password', { email })
+    await waitForReset(email)
+    expect(await welcomesTo(email)).toHaveLength(1)
   })
 
   it('does not confirm with a wrong password, and lets the owner try again', async () => {
@@ -123,7 +142,7 @@ describe('resetting a password', () => {
     const { email, browser: old } = await createUser()
     const browser = new Client()
     await browser.post('/api/auth/forgot-password', { email })
-    const token = await vi.waitFor(async () => tokenFrom((await mailsTo(email)).find(({ subject }) => subject.startsWith('Reset'))))
+    const token = tokenFrom(await waitForReset(email))
     await browser.post('/api/auth/reset-password', reset(token))
 
     expect(await browser.isLoggedIn()).toBe(true)
@@ -139,7 +158,7 @@ describe('resetting a password', () => {
     const known = await new Client().post('/api/auth/forgot-password', { email })
     expect(await new Client().post('/api/auth/forgot-password', { email: unknownEmail })).toEqual(known)
     // The known one was asked for first, so by now the other would have arrived too.
-    await vi.waitFor(async () => expect(await mailsTo(email)).toHaveLength(2))
+    await waitForReset(email)
     expect(await mailsTo(unknownEmail)).toEqual([])
   })
 
@@ -190,6 +209,17 @@ describe('logging in with Google', () => {
     const created = await findUser(google.email)
     expect(await loginWithGoogle(new Client(), { ...google, email: uniqueEmail() })).toBe('/account')
     expect(await findUser(google.email)).toEqual(created)
+  })
+
+  it('welcomes the new user once, not again at the next login', async () => {
+    const google = googleProfile(uniqueEmail())
+    await loginWithGoogle(new Client(), google)
+    await vi.waitFor(async () => expect(await welcomesTo(google.email)).toHaveLength(1))
+
+    await loginWithGoogle(new Client(), google)
+    await new Client().post('/api/auth/forgot-password', { email: google.email })
+    await waitForReset(google.email)
+    expect(await welcomesTo(google.email)).toHaveLength(1)
   })
 
   it('goes back to the proposal form when it started there', async () => {

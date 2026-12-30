@@ -47,7 +47,7 @@ describe('changing the email', () => {
     const newEmail = uniqueEmail('new')
     expect(await browser.put('/api/account', change(newEmail))).toMatchObject({ emailSent: true })
     expect((await browser.get('/api/account')).email).toBe(email)
-    expect((await mailsTo(email)).at(-1)!.subject).toBe('Your DORS 2027 email is about to change')
+    expect((await mailsTo(email)).map(({ subject }) => subject)).toContain('Your DORS 2027 email is about to change')
 
     const token = tokenFrom((await mailsTo(newEmail))[0])
     await new Client().post('/api/auth/confirm-new-email', { token })
@@ -60,7 +60,7 @@ describe('changing the email', () => {
   it('does not take the address of another account', async () => {
     const [mine, other] = [await createUser(), await createUser()]
     await mine.browser.put('/api/account', change(other.email))
-    const token = tokenFrom((await mailsTo(other.email)).at(-1))
+    const token = tokenFrom((await mailsTo(other.email)).find(({ subject }) => subject === 'Confirm your new email for DORS 2027'))
     await new Client().post('/api/auth/confirm-new-email', { token }, 409)
     expect((await findUser(other.email))!.id).toBe(other.user.id)
     expect((await findUser(mine.email))!.id).toBe(mine.user.id)

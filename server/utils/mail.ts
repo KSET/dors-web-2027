@@ -26,6 +26,15 @@ export function sendConfirmationEmail(event: RequestEvent, email: string, token:
   })
 }
 
+export function sendWelcomeEmail(event: RequestEvent, email: string) {
+  return sendEmail(event, email, {
+    subject: 'Welcome to DORS 2027',
+    intro: 'Your DORS 2027 account is ready. You can fill in your profile and propose a talk from your account page:',
+    link: { path: '/account', label: 'Go to your account' },
+    outro: 'If you did not create this account, contact the DORS organisers.',
+  })
+}
+
 export function sendAccountExistsEmail(event: RequestEvent, email: string) {
   return sendEmail(event, email, {
     subject: 'You already have a DORS 2027 account',
@@ -68,6 +77,15 @@ export function sendSpeakerInvitationEmail(event: RequestEvent, email: string) {
     intro: 'Someone added you as an additional speaker on their proposal for DORS 2027. To take part, create an account here:',
     link: { path: '/login', label: 'Create an account' },
     outro: 'If you did not expect this, ignore this email.',
+  })
+}
+
+export function sendProposalSubmittedEmail(event: RequestEvent, email: string, proposalId: string) {
+  return sendEmail(event, email, {
+    subject: 'We received your DORS 2027 proposal',
+    intro: 'Thank you for submitting a proposal for DORS 2027. You can view it and make changes until the submission deadline:',
+    link: { path: `/open-call?proposal=${proposalId}`, label: 'View your proposal' },
+    outro: 'We will email you if there are any changes or questions.',
   })
 }
 

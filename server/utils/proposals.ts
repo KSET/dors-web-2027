@@ -54,7 +54,7 @@ export async function saveProposal(event: RequestEvent, user: User, existingId?:
   await requireOwnUpload(user.id, 'image', 'session-image', draft.imageId)
   await requireOwnUpload(user.id, 'reviewMaterial', 'review-material', draft.reviewMaterialId)
 
-  const { existing, saved, invite } = await queryDb(db => db.transaction(async (tx) => {
+  const { existing, saved, invite, firstSubmitted } = await queryDb(db => db.transaction(async (tx) => {
     // One save at a time for each user, so that the checks below still hold when the proposal is written.
     await tx.select({ id: users.id }).from(users).where(eq(users.id, user.id)).for('no key update')
     const [existing] = await tx.select().from(proposals).where(and(eq(proposals.id, id), ownProposals(user.id)))
@@ -76,11 +76,12 @@ export async function saveProposal(event: RequestEvent, user: User, existingId?:
 
     const speaker = draft.additionalSpeaker
     const invite = submitted && speaker !== '' && speaker !== user.email && speaker !== existing?.invitedSpeaker
+    const firstSubmitted = submitted && existing?.state !== 'submitted'
     const now = new Date()
     const values = {
       ...draft,
       updatedAt: now,
-      ...(submitted && existing?.state !== 'submitted' ? { state: 'submitted' as const, submittedAt: now } : {}),
+      ...(firstSubmitted ? { state: 'submitted' as const, submittedAt: now } : {}),
       // Set before the email is sent, so that a retry in the meantime does not send another one.
       ...(invite ? { invitedSpeaker: speaker } : {}),
     }
@@ -92,9 +93,14 @@ export async function saveProposal(event: RequestEvent, user: User, existingId?:
       if (count >= MAX_PROPOSALS_PER_USER) throw formError(403, { message: `You already have ${count} proposals.` })
       await tx.insert(proposals).values({ ...values, id, userId: user.id, year: conferenceYear })
     }
-    return { existing, saved: { id, state: submitted ? 'submitted' as const : 'draft' as const, updatedAt: now }, invite }
+    return { existing, saved: { id, state: submitted ? 'submitted' as const : 'draft' as const, updatedAt: now }, invite, firstSubmitted }
   }))
 
+  if (firstSubmitted) {
+    sendProposalSubmittedEmail(event, user.email, id).catch((error) => {
+      console.error('Proposal submitted email was not sent:', (error as Error).message)
+    })
+  }
   if (existing) await deleteReplacedUploads(user.id, [existing.imageId, existing.reviewMaterialId])
   const invitationFailed = invite && !await inviteSpeaker(event, user.id, id, draft.additionalSpeaker, existing?.invitedSpeaker ?? '')
   return { ...saved, invitationFailed }

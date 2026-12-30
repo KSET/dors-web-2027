@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { eq } from 'drizzle-orm'
-import { describe, expect, it } from 'vitest'
-import { proposals } from '../../server/database/schema'
+import { describe, expect, it, vi } from 'vitest'
+import { proposals, users } from '../../server/database/schema'
 import { conferenceYear } from '../../shared/utils/conference'
 import { Client, createUser, db, mailsTo, uniqueEmail } from './helpers'
 
@@ -27,6 +27,9 @@ const submission = (changes = {}) => draft({
   submit: true,
   ...changes,
 })
+
+const mailsWith = async (email: string, subject: string) => (await mailsTo(email)).filter(mail => mail.subject === subject)
+const receiptsTo = (email: string) => mailsWith(email, 'We received your DORS 2027 proposal')
 
 describe('drafts', () => {
   it('can be incomplete, and can be changed', async () => {
@@ -145,6 +148,37 @@ describe('proposals of other users', () => {
   })
 })
 
+describe('telling the author that a proposal was submitted', () => {
+  it('waits for the submission and then sends one email', async () => {
+    const { browser, email } = await createUser()
+    const { id, updatedAt } = await browser.post('/api/proposals', draft())
+    const submitted = await browser.put(`/api/proposals/${id}`, submission({ updatedAt }))
+    await browser.put(`/api/proposals/${id}`, submission({ title: 'New', updatedAt: submitted.updatedAt }))
+
+    const last = await browser.post('/api/proposals', submission())
+    await vi.waitFor(async () => {
+      const links = (await receiptsTo(email)).map(({ text }) => /\?proposal=(\S+)/.exec(text)?.[1])
+      expect(links.sort()).toEqual([id, last.id].sort())
+    })
+  })
+
+  it('links to a proposal that was submitted on its first save', async () => {
+    const { browser, email } = await createUser()
+    const { id } = await browser.post('/api/proposals', submission())
+    await vi.waitFor(async () => expect(await receiptsTo(email)).toHaveLength(1))
+    const [mail] = await receiptsTo(email)
+    expect(mail!.text).toContain(`https://dors.test/open-call?proposal=${id}`)
+  })
+
+  it('keeps the submission when the email fails', async () => {
+    const { browser, user } = await createUser()
+    await db.update(users).set({ email: uniqueEmail('undeliverable') }).where(eq(users.id, user.id))
+    const { id, state } = await browser.post('/api/proposals', submission())
+    expect(state).toBe('submitted')
+    expect(await browser.get(`/api/proposals/${id}`)).toMatchObject({ state: 'submitted' })
+  })
+})
+
 describe('inviting an additional speaker', () => {
   it('waits for the submission and then sends one email', async () => {
     const { browser } = await createUser()
@@ -156,11 +190,10 @@ describe('inviting an additional speaker', () => {
     expect(await mailsTo(additionalSpeaker)).toHaveLength(1)
   })
 
-  it('does not email the author', async () => {
+  it('does not invite the author', async () => {
     const { browser, email } = await createUser()
-    const before = (await mailsTo(email)).length
     await browser.post('/api/proposals', submission({ additionalSpeaker: email }))
-    expect(await mailsTo(email)).toHaveLength(before)
+    expect(await mailsWith(email, 'You were added as a speaker for DORS 2027')).toEqual([])
   })
 
   it('keeps the submission when the email fails, and tries again on the next save', async () => {

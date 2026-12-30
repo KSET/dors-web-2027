@@ -26,11 +26,13 @@ const handleGoogleLogin = defineOAuthGoogleEventHandler({
 
     const findByGoogleId = () => queryDb(db => db.select().from(users).where(eq(users.googleId, sub)))
     let [user] = await findByGoogleId()
+    let isNew = false
     if (!user) {
       [user] = await queryDb(db => db.insert(users)
         .values({ googleId: sub, email, name: name || email })
         .onConflictDoNothing()
         .returning())
+      isNew = user !== undefined
       // A parallel first login may have created the user.
       if (!user) [user] = await findByGoogleId()
       // The email belongs to another account. Never link the two.
@@ -38,6 +40,11 @@ const handleGoogleLogin = defineOAuthGoogleEventHandler({
     }
 
     await startSession(event, user)
+    if (isNew) {
+      sendWelcomeEmail(event, email).catch((error) => {
+        console.error('Welcome email was not sent:', (error as Error).message)
+      })
+    }
     return sendRedirect(event, isProposing(event) ? '/open-call/profile' : '/account')
   },
   onError(event, error) {
