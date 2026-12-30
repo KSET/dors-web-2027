@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { NuxtError } from '#app'
+
 useHead({ title: 'Users' })
 
 const route = useRoute()
@@ -25,6 +27,35 @@ const { data, error, status, refresh } = await useFetch('/api/admin/users', {
   }),
 })
 await useAdminAccess(error)
+
+const accessError = ref<NuxtError<unknown>>()
+await useAdminAccess(accessError)
+
+const access = useTemplateRef('access')
+const notice = useTemplateRef<HTMLElement>('notice')
+const failure = ref('')
+
+async function saveAdmin({ id, name }: { id: string, name: string }, isAdmin: boolean) {
+  const opened = access.value
+  failure.value = ''
+  try {
+    await $fetch(`/api/admin/users/${id}/${isAdmin ? 'make-admin' : 'remove-admin'}`, { method: 'POST' })
+  }
+  catch (error) {
+    accessError.value = error as NuxtError<unknown>
+    if (access.value !== opened) {
+      failure.value = `${name} could not be ${isAdmin ? 'made' : 'removed as'} an admin. ${readFormError(error).message}`
+      await nextTick()
+      notice.value?.scrollIntoView({ block: 'nearest' })
+    }
+    throw error
+  }
+  if (data.value) {
+    data.value = { ...data.value, users: data.value.users.map(user => user.id === id ? { ...user, isAdmin } : user) }
+  }
+  if (loading.value) void refresh()
+  await nextTick()
+}
 
 const term = ref(search.value)
 watch(search, (value) => {
@@ -59,138 +90,157 @@ const proposalLink = (user: string, proposal: string) => router.resolve({ path: 
 </script>
 
 <template>
-  <AdminBrowser noun="user" :items="data?.users" :open-id="openId" :loading="loading" :failed="!!error" :title="({ name }) => name" :link="openLink">
-    <template #controls>
-      <UiPageIntro title="Users">
-        <p role="status">
-          {{ summary }}
-        </p>
-      </UiPageIntro>
-      <form class="search" role="search" action="/admin/users" @submit.prevent="navigateTo(usersLink(term.trim()))">
-        <UiFormField v-model="term" name="search" label="Search by name or email" type="search" maxlength="100" autocomplete="off" :required="false" />
-        <UiButton type="submit">
-          Search
-        </UiButton>
-      </form>
-    </template>
-
-    <template #item="{ item: user }">
-      <span>{{ user.email }}</span>
-      <span v-if="user.isAdmin" class="tag">Admin</span>
-    </template>
-
-    <template #message>
-      <div v-if="error && !loading" class="message">
-        <UiErrorText role="alert">
-          {{ error.status === 422 ? 'This search does not work. Use at most 100 characters.' : 'The users could not be loaded. Try again in a few minutes.' }}
-        </UiErrorText>
-        <UiButton @click="refresh()">
-          Try again
-        </UiButton>
-      </div>
-      <template v-else-if="data">
-        <div v-if="!data.users.length && !loading" class="message">
-          <p>
-            <template v-if="data.total">
-              Page {{ page }} does not exist. Go back to see the last page.
-            </template>
-            <template v-else-if="search">
-              Nobody matches “{{ search }}”. Check the spelling or try a shorter term.
-            </template>
-            <template v-else>
-              Nobody has created an account yet.
-            </template>
+  <div class="users">
+    <div ref="notice" class="notice" role="alert">
+      <UiErrorText v-if="failure">
+        {{ failure }}
+      </UiErrorText>
+    </div>
+    <AdminBrowser noun="user" :items="data?.users" :open-id="openId" :loading="loading" :failed="!!error" :title="({ name }) => name" :link="openLink">
+      <template #controls>
+        <UiPageIntro title="Users">
+          <p role="status">
+            {{ summary }}
           </p>
-          <UiButton v-if="search && !data.total" :to="usersLink('')" aria-current-value="false">
-            Clear search
+        </UiPageIntro>
+        <form class="search" role="search" action="/admin/users" @submit.prevent="navigateTo(usersLink(term.trim()))">
+          <UiFormField v-model="term" name="search" label="Search by name or email" type="search" maxlength="100" autocomplete="off" :required="false" />
+          <UiButton type="submit">
+            Search
+          </UiButton>
+        </form>
+      </template>
+
+      <template #item="{ item: user }">
+        <span>{{ user.email }}</span>
+        <span v-if="user.isAdmin" class="tag">Admin</span>
+      </template>
+
+      <template #message>
+        <div v-if="error && !loading" class="message">
+          <UiErrorText role="alert">
+            {{ error.status === 422 ? 'This search does not work. Use at most 100 characters.' : 'The users could not be loaded. Try again in a few minutes.' }}
+          </UiErrorText>
+          <UiButton @click="refresh()">
+            Try again
           </UiButton>
         </div>
-        <AdminPages :page="page" :page-count="pageCount" :link="page => usersLink(search, page)" />
+        <template v-else-if="data">
+          <div v-if="!data.users.length && !loading" class="message">
+            <p>
+              <template v-if="data.total">
+                Page {{ page }} does not exist. Go back to see the last page.
+              </template>
+              <template v-else-if="search">
+                Nobody matches “{{ search }}”. Check the spelling or try a shorter term.
+              </template>
+              <template v-else>
+                Nobody has created an account yet.
+              </template>
+            </p>
+            <UiButton v-if="search && !data.total" :to="usersLink('')" aria-current-value="false">
+              Clear search
+            </UiButton>
+          </div>
+          <AdminPages :page="page" :page-count="pageCount" :link="page => usersLink(search, page)" />
+        </template>
       </template>
-    </template>
 
-    <template #reader="{ item: user }">
-      <header class="person">
-        <img v-if="user.pictureId" :key="user.pictureId" class="picture" :src="`/api/uploads/${user.pictureId}`" alt="Profile picture">
-        <div>
-          <h2>{{ user.name }}</h2>
-          <a :href="`mailto:${user.email}`">{{ user.email }}</a>
-        </div>
-      </header>
-
-      <dl class="facts">
-        <div>
-          <dt>Login</dt>
-          <dd>{{ loginMethod(user) }}</dd>
-        </div>
-        <div>
-          <dt>Joined</dt>
-          <dd><time :datetime="user.createdAt">{{ formatDate(user.createdAt) }}</time></dd>
-        </div>
-        <div v-if="user.isAdmin">
-          <dt>Access</dt>
-          <dd>Admin</dd>
-        </div>
-      </dl>
-
-      <section>
-        <h3>Biography</h3>
-        <UiMarkdownText v-if="user.biographyHtml" class="text" :html="user.biographyHtml" />
-        <p v-else class="muted">
-          Nothing written yet.
-        </p>
-      </section>
-
-      <section>
-        <h3>Proposals</h3>
-        <ul v-if="user.proposals.length" class="proposals">
-          <li v-for="{ id, title, state } in user.proposals" :key="id">
-            <NuxtLink :to="proposalLink(user.id, id)">
-              {{ title || 'Untitled' }}
-            </NuxtLink>
-            <span>{{ state === 'draft' ? 'Draft' : 'Submitted' }}</span>
-          </li>
-        </ul>
-        <p v-else class="muted">
-          No proposals for this conference.
-        </p>
-      </section>
-
-      <section>
-        <h3>Availability</h3>
-        <dl v-if="user.availability.length" class="details">
-          <div v-for="{ day, text } in user.availability" :key="day">
-            <dt>{{ day }}</dt>
-            <dd>{{ text }}</dd>
-          </div>
-        </dl>
-        <p v-else class="muted">
-          Not filled in.
-        </p>
-      </section>
-
-      <section>
-        <h3>Contact</h3>
-        <dl class="details">
+      <template #reader="{ item: user }">
+        <header class="person">
+          <img v-if="user.pictureId" :key="user.pictureId" class="picture" :src="`/api/uploads/${user.pictureId}`" alt="Profile picture">
           <div>
-            <dt>Matrix ID</dt>
-            <dd>{{ user.matrixId || 'Not filled in' }}</dd>
+            <h2>{{ user.name }}</h2>
+            <a :href="`mailto:${user.email}`">{{ user.email }}</a>
+          </div>
+        </header>
+
+        <dl class="facts">
+          <div>
+            <dt>Login</dt>
+            <dd>{{ loginMethod(user) }}</dd>
           </div>
           <div>
-            <dt>Extra contact details</dt>
-            <dd>{{ user.contactDetails || 'Not filled in' }}</dd>
+            <dt>Joined</dt>
+            <dd><time :datetime="user.createdAt">{{ formatDate(user.createdAt) }}</time></dd>
           </div>
-          <div v-if="user.useGravatar">
-            <dt>Profile picture</dt>
-            <dd>Asked to use the one from Gravatar</dd>
+          <div v-if="user.isAdmin">
+            <dt>Access</dt>
+            <dd>Admin</dd>
           </div>
         </dl>
-      </section>
-    </template>
-  </AdminBrowser>
+
+        <section>
+          <h3>Biography</h3>
+          <UiMarkdownText v-if="user.biographyHtml" class="text" :html="user.biographyHtml" />
+          <p v-else class="muted">
+            Nothing written yet.
+          </p>
+        </section>
+
+        <section>
+          <h3>Proposals</h3>
+          <ul v-if="user.proposals.length" class="proposals">
+            <li v-for="{ id, title, state } in user.proposals" :key="id">
+              <NuxtLink :to="proposalLink(user.id, id)">
+                {{ title || 'Untitled' }}
+              </NuxtLink>
+              <span>{{ state === 'draft' ? 'Draft' : 'Submitted' }}</span>
+            </li>
+          </ul>
+          <p v-else class="muted">
+            No proposals for this conference.
+          </p>
+        </section>
+
+        <section>
+          <h3>Availability</h3>
+          <dl v-if="user.availability.length" class="details">
+            <div v-for="{ day, text } in user.availability" :key="day">
+              <dt>{{ day }}</dt>
+              <dd>{{ text }}</dd>
+            </div>
+          </dl>
+          <p v-else class="muted">
+            Not filled in.
+          </p>
+        </section>
+
+        <section>
+          <h3>Contact</h3>
+          <dl class="details">
+            <div>
+              <dt>Matrix ID</dt>
+              <dd>{{ user.matrixId || 'Not filled in' }}</dd>
+            </div>
+            <div>
+              <dt>Extra contact details</dt>
+              <dd>{{ user.contactDetails || 'Not filled in' }}</dd>
+            </div>
+            <div v-if="user.useGravatar">
+              <dt>Profile picture</dt>
+              <dd>Asked to use the one from Gravatar</dd>
+            </div>
+          </dl>
+        </section>
+
+        <AdminAccess ref="access" :key="user.id" :user="user" :save="isAdmin => saveAdmin(user, isAdmin)" />
+      </template>
+    </AdminBrowser>
+  </div>
 </template>
 
 <style scoped>
+.users {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.notice {
+  scroll-margin-top: 24px;
+}
+.notice:not(:empty) {
+  margin-bottom: 24px;
+}
 .tag {
   padding-inline: 6px;
   outline: 1px solid var(--stroke-highlight);

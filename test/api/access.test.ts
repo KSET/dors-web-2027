@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto'
-import { eq } from 'drizzle-orm'
-import { describe, expect, it } from 'vitest'
+import { eq, inArray, sql } from 'drizzle-orm'
+import { describe, expect, it, vi } from 'vitest'
 import { profiles, proposals, users } from '../../server/database/schema'
 import { allSlots, conferenceYear } from '../../shared/utils/conference'
-import { Client, createUser, db, uniqueEmail } from './helpers'
+import { Client, createUser, db, findUser, uniqueEmail } from './helpers'
 
 describe('admin pages', () => {
   const search = (text: string, page = 1) => `/api/admin/users?search=${encodeURIComponent(text)}&page=${page}`
@@ -19,6 +19,96 @@ describe('admin pages', () => {
       const { browser, user } = await createUser({ isAdmin: true })
       await db.update(users).set({ isAdmin: false }).where(eq(users.id, user.id))
       await browser.get('/api/admin/users', 403)
+    })
+  })
+
+  describe('making someone an admin', () => {
+    const makeAdmin = (id: string) => `/api/admin/users/${id}/make-admin`
+    const isAdmin = async (email: string) => (await findUser(email))!.isAdmin
+
+    it('is only for admins', async () => {
+      const { browser, user, email } = await createUser()
+      await new Client().post(makeAdmin(user.id), {}, 401)
+      await browser.post(makeAdmin(user.id), {}, 403)
+      await (await createUser()).browser.post(makeAdmin(user.id), {}, 403)
+      expect(await isAdmin(email)).toBe(false)
+    })
+
+    it('works at once in the session they already have, and changes nothing else', async () => {
+      const { browser } = await createUser({ isAdmin: true })
+      const [target, other] = [await createUser(), await createUser()]
+      await target.browser.get('/api/admin/users', 403)
+      await browser.post(makeAdmin(target.user.id), { isAdmin: false, name: 'Changed' })
+      expect(await findUser(target.email)).toEqual({ ...target.user, isAdmin: true })
+      expect(await isAdmin(other.email)).toBe(false)
+      await target.browser.get('/api/admin/users')
+    })
+
+    it('can be repeated', async () => {
+      const { browser } = await createUser({ isAdmin: true })
+      const { user, email } = await createUser()
+      await browser.post(makeAdmin(user.id), {})
+      await browser.post(makeAdmin(user.id), {})
+      expect(await findUser(email)).toEqual({ ...user, isAdmin: true })
+    })
+
+    it.each(['ana', randomUUID()])('does not find the user %s', async (id) => {
+      const { browser } = await createUser({ isAdmin: true })
+      await browser.post(makeAdmin(id), {}, 404)
+    })
+  })
+
+  describe('removing an admin', () => {
+    const removeAdmin = (id: string) => `/api/admin/users/${id}/remove-admin`
+
+    it('is only for admins', async () => {
+      const { user, email } = await createUser({ isAdmin: true })
+      await new Client().post(removeAdmin(user.id), {}, 401)
+      await (await createUser()).browser.post(removeAdmin(user.id), {}, 403)
+      expect((await findUser(email))!.isAdmin).toBe(true)
+    })
+
+    it('works at once, changes nothing else and can be repeated', async () => {
+      const { browser } = await createUser({ isAdmin: true })
+      const [target, other] = [await createUser({ isAdmin: true }), await createUser({ isAdmin: true })]
+      await target.browser.get('/api/admin/users')
+      await browser.post(removeAdmin(target.user.id), {})
+      await target.browser.get('/api/admin/users', 403)
+      await browser.post(removeAdmin(target.user.id), {})
+      expect(await findUser(target.email)).toEqual({ ...target.user, isAdmin: false })
+      expect((await findUser(other.email))!.isAdmin).toBe(true)
+    })
+
+    it('keeps one of two admins who remove each other at the same moment', async () => {
+      const [ana, ivo] = [await createUser({ isAdmin: true }), await createUser({ isAdmin: true })]
+      let requests: Promise<Response>[] = []
+      await db.transaction(async (tx) => {
+        await tx.select().from(users).where(inArray(users.id, [ana.user.id, ivo.user.id])).orderBy(users.id).for('update')
+        requests = [
+          ana.browser.request('POST', removeAdmin(ivo.user.id), { body: {} }),
+          ivo.browser.request('POST', removeAdmin(ana.user.id), { body: {} }),
+        ]
+        await vi.waitFor(async () => {
+          const waiting = await db.execute(sql`select 1 from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`)
+          expect(waiting.length).toBeGreaterThanOrEqual(2)
+        }, 5000)
+      })
+      const statuses = (await Promise.all(requests)).map(({ status }) => status)
+      expect(statuses.sort()).toEqual([200, 403])
+      const left = [await findUser(ana.email), await findUser(ivo.email)].filter(user => user!.isAdmin)
+      expect(left).toHaveLength(1)
+    })
+
+    it('does not work on yourself, however the id is written', async () => {
+      const { browser, user, email } = await createUser({ isAdmin: true })
+      await browser.post(removeAdmin(user.id), {}, 409)
+      await browser.post(removeAdmin(user.id.toUpperCase()), {}, 409)
+      expect((await findUser(email))!.isAdmin).toBe(true)
+    })
+
+    it.each(['ana', randomUUID()])('does not find the user %s', async (id) => {
+      const { browser } = await createUser({ isAdmin: true })
+      await browser.post(removeAdmin(id), {}, 404)
     })
   })
 

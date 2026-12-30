@@ -9,8 +9,12 @@ defineProps<{ status?: string, message?: string }>()
       {{ status }}
     </p>
     <UiErrorText role="alert">
-      {{ message }}
-      <LoginAgainLink v-if="message === SESSION_ENDED" />
+      <template v-if="message === SESSION_ENDED">
+        {{ message }} <LoginAgainLink />
+      </template>
+      <template v-else>
+        {{ message }}
+      </template>
     </UiErrorText>
   </div>
 </template>

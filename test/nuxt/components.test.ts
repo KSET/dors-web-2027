@@ -1,12 +1,26 @@
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises, type DOMWrapper } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { AvailabilityField, ProposalsTable, UiFileField } from '#components'
+import { AvailabilityField, FormMessages, ProposalsTable, UiFileField } from '#components'
 import type { Attachment, UploadKind } from '#shared/utils/proposal'
 import { logIn } from './helpers'
 
 const { uploadFile } = vi.hoisted(() => ({ uploadFile: vi.fn() }))
 mockNuxtImport('uploadFile', () => uploadFile)
+
+describe('FormMessages', () => {
+  it('is completely empty without a message, so that it takes no space', async () => {
+    const messages = await mountSuspended(FormMessages, { props: { status: '', message: '' } })
+    expect(messages.findAll('p').map(({ element }) => element.textContent)).toEqual(['', ''])
+  })
+
+  it('offers to log in again only when the session has ended', async () => {
+    const messages = await mountSuspended(FormMessages, { props: { message: 'Try again.' } })
+    expect(messages.get('[role="alert"]').text()).toBe('Try again.')
+    await messages.setProps({ message: SESSION_ENDED })
+    expect(messages.get('[role="alert"]').text()).toBe(`${SESSION_ENDED} Log in again in a new tab, then save here`)
+  })
+})
 
 describe('AvailabilityField', () => {
   const DAY1 = '2027-04-06'
