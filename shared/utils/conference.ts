@@ -10,7 +10,6 @@ export const conference = {
   tracks: [
     { id: 'talk', name: 'Talk', open: true },
     { id: 'workshop', name: 'Workshop', open: true },
-    { id: 'lightning-talk', name: 'Lightning talk', open: true },
   ] as Track[],
   days: ['2027-04-06', '2027-04-07'],
   firstSlot: '09:00',
