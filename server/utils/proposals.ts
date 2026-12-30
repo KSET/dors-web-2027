@@ -97,6 +97,7 @@ export async function saveProposal(event: RequestEvent, user: User, existingId?:
   }))
 
   if (firstSubmitted) {
+    notifyProposalSubmitted(event, { title: draft.title, track: draft.track, author: user.name })
     sendProposalSubmittedEmail(event, user.email, id).catch((error) => {
       console.error('Proposal submitted email was not sent:', (error as Error).message)
     })

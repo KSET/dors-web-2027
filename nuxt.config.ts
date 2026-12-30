@@ -22,6 +22,7 @@ export default defineNuxtConfig({
       senderEmail: '',
       senderName: 'DORS 2027',
     },
+    mattermost: { webhookUrl: '' },
     oauth: { google: { clientId: '', clientSecret: '' } },
   },
 

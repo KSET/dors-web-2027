@@ -2,7 +2,7 @@ import { createTransport } from 'nodemailer'
 import { createError, getRequestURL, useRuntimeConfig, type RequestEvent } from 'nuxt/server'
 
 // The Host header can be forged, so production links use NUXT_APP_URL.
-function appOrigin(event: RequestEvent) {
+export function appOrigin(event: RequestEvent) {
   const { appURL } = useRuntimeConfig()
   if (appURL) return appURL
   if (import.meta.dev) return getRequestURL(event).origin

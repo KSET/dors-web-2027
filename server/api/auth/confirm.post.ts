@@ -29,6 +29,7 @@ export default defineEventHandler(async (event) => {
   if (!user) throw formError(409, { message: 'An account with this email already exists. Log in instead.' })
 
   await startSession(event, user)
+  notifyUserCreated(event, name, 'email')
   sendWelcomeEmail(event, email).catch((error) => {
     console.error('Welcome email was not sent:', (error as Error).message)
   })

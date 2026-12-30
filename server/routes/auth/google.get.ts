@@ -41,6 +41,7 @@ const handleGoogleLogin = defineOAuthGoogleEventHandler({
 
     await startSession(event, user)
     if (isNew) {
+      notifyUserCreated(event, user.name, 'Google')
       sendWelcomeEmail(event, email).catch((error) => {
         console.error('Welcome email was not sent:', (error as Error).message)
       })

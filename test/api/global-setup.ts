@@ -11,6 +11,7 @@ import { migrate } from 'drizzle-orm/postgres-js/migrator'
 import postgres from 'postgres'
 import type { TestProject } from 'vitest/node'
 import { SMTP_KEY, SMTP_LOGIN, startMailServer } from './mail-server'
+import { startMattermostServer } from './mattermost-server'
 
 const DATABASE = 'dors_test'
 // Never read from NUXT_DATABASE_URL, which is the development database.
@@ -25,6 +26,7 @@ declare module 'vitest' {
     databaseUrl: string
     uploadsDir: string
     mailbox: string
+    channel: string
   }
 }
 
@@ -83,6 +85,9 @@ export default async function setup(project: TestProject) {
   const mailbox = join(tempDir, 'mailbox.jsonl')
   await writeFile(mailbox, '')
   const mailServer = await startMailServer(mailbox)
+  const channel = join(tempDir, 'channel.jsonl')
+  await writeFile(channel, '')
+  const mattermostServer = await startMattermostServer(channel)
   const port = await freePort()
   const baseUrl = `http://127.0.0.1:${port}`
 
@@ -103,6 +108,7 @@ export default async function setup(project: TestProject) {
       NUXT_BREVO_SMTP_LOGIN: SMTP_LOGIN,
       NUXT_BREVO_SMTP_KEY: SMTP_KEY,
       NUXT_BREVO_SENDER_EMAIL: 'dors@example.com',
+      NUXT_MATTERMOST_WEBHOOK_URL: mattermostServer.webhookUrl,
       NUXT_OAUTH_GOOGLE_CLIENT_ID: 'test',
       NUXT_OAUTH_GOOGLE_CLIENT_SECRET: 'test',
     },
@@ -121,6 +127,7 @@ export default async function setup(project: TestProject) {
       await closed
     }
     await mailServer.close()
+    await mattermostServer.close()
     await rm(tempDir, { recursive: true, force: true })
   }
 
@@ -137,5 +144,6 @@ export default async function setup(project: TestProject) {
   project.provide('databaseUrl', databaseUrl)
   project.provide('uploadsDir', uploadsDir)
   project.provide('mailbox', mailbox)
+  project.provide('channel', channel)
   return teardown
 }

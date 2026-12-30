@@ -114,6 +114,11 @@ export async function mailsTo(email: string) {
   return lines.map(line => JSON.parse(line) as { to: string, subject: string, text: string, html: string }).filter(({ to }) => to === email)
 }
 
+export async function messagesWith(text: string) {
+  const lines = (await readFile(inject('channel'), 'utf8')).split('\n').filter(Boolean)
+  return lines.filter(line => line.includes(text)).map(line => (JSON.parse(line) as { attachments: [Record<string, unknown>] }).attachments[0])
+}
+
 export function tokenFrom(mail: { text: string } | undefined) {
   const token = /https:\/\/dors\.test\/\S+\?token=([0-9a-f]{64})/.exec(mail?.text ?? '')?.[1]
   expect(token, 'link in the email').toBeDefined()
